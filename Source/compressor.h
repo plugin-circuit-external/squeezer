@@ -49,6 +49,9 @@ public:
                int sample_rate);
 
     void resetMeters();
+    void setMeterLevels(int CurrentChannel, double GainReductionNew,
+                        double PeakInput, double PeakOutput,
+                        double AverageInput, double AverageOutput);
 
     bool getBypass();
     void setBypass(bool CompressorIsBypassedNew);
@@ -124,6 +127,7 @@ private:
     const double BufferLength;
 
     void updateMeterBallistics();
+    void recover();
 
     void peakMeterBallistics(double PeakLevelCurrent,
                              double &PeakLevelOld);

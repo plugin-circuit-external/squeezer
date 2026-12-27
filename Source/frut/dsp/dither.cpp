@@ -285,9 +285,12 @@ float Dither::ditherSample(
                          errorFeedback_1_[currentChannel]);
 
     // new error feedback
+    double newErrorFeedback = destinationValue - wordLengthInverted_ *
+                              static_cast<double>(destinationTruncate);
+
+    // NaN and infinity would stay in the feedback for good
     errorFeedback_1_.set(currentChannel,
-                         destinationValue - wordLengthInverted_ *
-                         static_cast<double>(destinationTruncate));
+                         std::isfinite(newErrorFeedback) ? newErrorFeedback : 0.0);
 
     // return dithered destination sample
     return static_cast<float>(destinationValue);

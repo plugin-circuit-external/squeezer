@@ -241,8 +241,6 @@ void WindowSkinContent::buttonClicked(
 /// Create a list box model for a WindowSkinContent.
 ///
 SkinListBoxModel::SkinListBoxModel()
-    : skinWildcard_("*.skin", String(), "Skin files"),
-      directoryThread_("Skin directory scanner")
 {
 }
 
@@ -256,9 +254,9 @@ void SkinListBoxModel::fill(
 
 {
     // search skin files in directory
-    DirectoryContentsList skinFiles(&skinWildcard_, directoryThread_);
-    skinFiles.setDirectory(skinDirectory, false, true);
-    directoryThread_.startThread();
+    Array<File> skinFiles = skinDirectory.findChildFiles(
+                                File::findFiles, false, "*.skin");
+    skinFiles.sort();
 
     // locate file containing the default skin's name
     defaultSkinFile_ = skinDirectory.getChildFile("default_skin.ini");
@@ -278,18 +276,11 @@ void SkinListBoxModel::fill(
     // load name of default skin from file
     defaultSkinName_ = defaultSkinFile_.loadFileAsString();
 
-    // wait for directory scan
-    while (skinFiles.isStillLoading())
-    {
-        // keep Visual C++ from optimising (and thus breaking) the loop
-        Thread::sleep(20);
-    }
-
     // add found skins to list box
-    for (int n = 0; n < skinFiles.getNumFiles(); ++n)
+    for (int n = 0; n < skinFiles.size(); ++n)
     {
         // get skin file
-        File skinFile = skinFiles.getFile(n);
+        File skinFile = skinFiles[n];
 
         // get file name without extension
         String skinName = skinFile.getFileNameWithoutExtension();

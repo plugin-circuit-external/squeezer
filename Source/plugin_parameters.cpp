@@ -486,6 +486,9 @@ SqueezerPluginParameters::SqueezerPluginParameters() :
     addCombined(ParameterStereoLink, selStereoLinkSwitch, selStereoLink);
 
 
+#if SQUEEZER_HEADLESS
+    String defaultSkinName = "Default";
+#else
     // locate directory containing the skins
     File skinDirectory = getSkinDirectory();
 
@@ -504,6 +507,7 @@ SqueezerPluginParameters::SqueezerPluginParameters() :
 
     // load name of default skin from file
     String defaultSkinName = defaultSkinFile.loadFileAsString();
+#endif
 
     frut::parameters::ParString *ParameterSkinName =
         new frut::parameters::ParString(defaultSkinName);
@@ -604,6 +608,9 @@ String SqueezerPluginParameters::toString()
 
 const File SqueezerPluginParameters::getSkinDirectory()
 {
+#ifdef SQUEEZER_SKIN_DIRECTORY
+    return File(SQUEEZER_SKIN_DIRECTORY);
+#else
     // On all platforms we want the skins folder to be located with
     // the executable.  On Mac, the executable is *not* the same as
     // the application folder because what looks like an application
@@ -628,6 +635,7 @@ const File SqueezerPluginParameters::getSkinDirectory()
 #endif
 
     return applicationDirectory.getChildFile("./squeezer/skins/");
+#endif
 }
 
 

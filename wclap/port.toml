@@ -1,0 +1,39 @@
+version = "2.5.4"
+title = "Squeezer"
+description = "Flexible general-purpose audio compressor with a touch of citrus"
+authors = ["Martin Zuther"]
+license = "GPL-3.0-or-later"
+homepage = "https://github.com/mzuther/Squeezer"
+
+[bundle.squeezer]
+title = "Squeezer (Stereo)"
+description = "Flexible general-purpose audio compressor with a touch of citrus"
+
+[bundle.squeezer-mono]
+title = "Squeezer (Mono)"
+description = "Flexible general-purpose audio compressor with a touch of citrus, for mono tracks"
+
+[upstream]
+repository = "https://github.com/mzuther/Squeezer"
+commit = "46d84be10427ce2b164c518a9bfdde328c7a76e3"
+changes = "Built for WebAssembly, with the editor as a separate web module, no memory allocated while playing, and an engine that recovers from infinite input."
+
+[[component]]
+name = "Squeezer's skin"
+kind = "artwork"
+license = "CC-BY-SA-4.0"
+url = "https://github.com/mzuther/Squeezer/tree/master/skins/Default"
+copyright = ["Martin Zuther"]
+note = "uses the vector image green_lemon.svg by Clker-Free-Vector-Images (CC0-1.0)"
+paths = ["skins/Default.skin", "skins/Default"]
+notice = ["skins/Default/LICENSE", "doc/CC-BY-SA-4.0"]
+
+[[component]]
+name = "GPLv3 logo"
+kind = "artwork"
+license = "LicenseRef-FSF-license-logos"
+url = "https://www.gnu.org/graphics/license-logos.html"
+copyright = ["Free Software Foundation, Inc."]
+note = "the button in the window About; free to use for programs under the GPL"
+paths = ["Source/frut/widgets/resources"]
+notice = ["Source/frut/widgets/resources/COPYRIGHT"]

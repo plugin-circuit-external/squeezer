@@ -147,7 +147,7 @@ ParContinuous::ParContinuous(float real_minimum, float real_maximum, float real_
 float ParContinuous::toRealFloat(float newValue)
 {
     // confine new value to internal parameter range
-    if (newValue < 0.0f)
+    if (!(newValue >= 0.0f))
     {
         newValue = 0.0f;
     }
@@ -200,7 +200,7 @@ float ParContinuous::toRealFloat(float newValue)
 float ParContinuous::toInternalFloat(float newRealValue)
 {
     // confine new value to real parameter range
-    if (newRealValue < realMinimum)
+    if (!(newRealValue >= realMinimum))
     {
         newRealValue = realMinimum;
     }
@@ -253,7 +253,7 @@ float ParContinuous::getStepSize()
 void ParContinuous::setDefaultRealFloat(float newRealValue, bool updateParameter)
 {
     // confine new default value to real parameter range
-    if (newRealValue < realMinimum)
+    if (!(newRealValue >= realMinimum))
     {
         newRealValue = realMinimum;
     }
@@ -284,7 +284,7 @@ void ParContinuous::setDefaultRealFloat(float newRealValue, bool updateParameter
 void ParContinuous::setFloat(float newValue)
 {
     // confine new value to internal parameter range
-    if (newValue < 0.0f)
+    if (!(newValue >= 0.0f))
     {
         newValue = 0.0f;
     }

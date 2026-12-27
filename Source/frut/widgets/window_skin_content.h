@@ -56,9 +56,6 @@ public:
                                   bool isRowSelected);
 
 private:
-    WildcardFileFilter skinWildcard_;
-    TimeSliceThread directoryThread_;
-
     File defaultSkinFile_;
     String defaultSkinName_;
     StringArray skinNames_;

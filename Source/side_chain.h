@@ -48,6 +48,8 @@ public:
     explicit SideChain(int nSampleRate);
 
     void reset();
+    bool isFinite() const;
+    void restart();
 
     double getRmsWindowSize();
     void setRmsWindowSize(double dRmsWindowSizeMilliSecondsNew);

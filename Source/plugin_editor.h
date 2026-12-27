@@ -38,7 +38,7 @@ class SqueezerAudioProcessorEditor :
     public AudioProcessorEditor,
     public Button::Listener,
     public Slider::Listener,
-    public ActionListener
+    private Timer
 {
 public:
     SqueezerAudioProcessorEditor(
@@ -51,7 +51,6 @@ public:
     void buttonClicked(Button *Button);
     void sliderValueChanged(Slider *Slider);
 
-    void actionListenerCallback(const String &Message);
     void updateParameter(int Index);
 
     void windowAboutCallback(int ModalResult);
@@ -62,6 +61,9 @@ public:
 
 private:
     JUCE_LEAK_DETECTOR(SqueezerAudioProcessorEditor);
+
+    void timerCallback() override;
+    void updateMeters_();
 
     void applySkin_();
     void loadSkin_();

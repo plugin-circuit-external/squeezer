@@ -118,7 +118,7 @@ float ParSwitch::getStepSize()
 float ParSwitch::toRealFloat(float newValue)
 {
     // confine new value to internal parameter range
-    if (newValue < 0.0f)
+    if (!(newValue >= 0.0f))
     {
         newValue = 0.0f;
     }
@@ -279,7 +279,7 @@ float ParSwitch::getFloatFromText(const String &newValue)
 const String ParSwitch::getTextFromFloat(float newValue)
 {
     // confine new value to internal parameter range
-    if (newValue < 0.0f)
+    if (!(newValue >= 0.0f))
     {
         newValue = 0.0f;
     }

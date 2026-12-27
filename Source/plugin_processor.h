@@ -32,8 +32,7 @@
 
 
 class SqueezerAudioProcessor :
-    public AudioProcessor,
-    public ActionBroadcaster
+    public AudioProcessor
 {
 public:
     SqueezerAudioProcessor();
@@ -56,14 +55,14 @@ public:
     AudioProcessorEditor *createEditor() override;
     bool hasEditor() const override;
 
-    int getNumParameters() override;
-    const String getParameterName(int nIndex) override;
-    const String getParameterText(int nIndex) override;
+    int getNumParameters();
+    const String getParameterName(int nIndex);
+    const String getParameterText(int nIndex);
 
     String getParameters();
-    float getParameter(int nIndex) override;
+    float getParameter(int nIndex);
     void changeParameter(int nIndex, float fValue);
-    void setParameter(int nIndex, float fValue) override;
+    void setParameter(int nIndex, float fValue);
 
     void clearChangeFlag(int nIndex);
     bool hasChanged(int nIndex);
@@ -73,6 +72,15 @@ public:
     void setParameterSkinName(const String &strSkinName);
 
     void resetMeters();
+    int getNumberOfMeterResets() const;
+
+    // for an editor whose processor doesn't process audio
+    void setMeterLevels(int nChannel,
+                        float gainReduction,
+                        float peakInput,
+                        float peakOutput,
+                        float averageInput,
+                        float averageOutput);
 
     float getGainReduction(int nChannel);
 
@@ -105,6 +113,7 @@ private:
 
     static BusesProperties getBusesProperties();
 
+    AudioBuffer<double> processBuffer_;
     AudioBuffer<double> mainInput_;
     AudioBuffer<double> sideChainInput_;
 
@@ -116,6 +125,7 @@ private:
     std::unique_ptr<Compressor> compressor_;
 
     bool sampleRateIsValid_;
+    std::atomic<int> numberOfMeterResets_ { 0 };
 };
 
 AudioProcessor *JUCE_CALLTYPE createPluginFilter();

@@ -79,6 +79,35 @@ void SideChain::reset()
 }
 
 
+bool SideChain::isFinite() const
+/*  Check the envelopes.
+
+    return value (boolean): returns false if a level that was no number
+    or infinite has reached the envelopes
+*/
+{
+    return std::isfinite(dGainReduction) &&
+           std::isfinite(dGainReductionIntermediate) &&
+           std::isfinite(dDetectorOutputLevelSquared);
+}
+
+
+void SideChain::restart()
+/*  Set the envelopes back and keep all settings.
+
+    return value: none
+*/
+{
+    dGainReduction = 0.0;
+    dGainReductionIntermediate = 0.0;
+    dGainReductionIdeal = 0.0;
+    dDetectorOutputLevelSquared = 0.0;
+
+    gainStageFET.reset(0.0);
+    gainStageOptical.reset(0.0);
+}
+
+
 double SideChain::getRmsWindowSize()
 /*  Get current detector RMS window size.
 

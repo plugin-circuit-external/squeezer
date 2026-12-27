@@ -110,6 +110,24 @@ void Compressor::resetMeters()
 }
 
 
+void Compressor::setMeterLevels(
+    int CurrentChannel,
+    double GainReductionNew,
+    double PeakInput,
+    double PeakOutput,
+    double AverageInput,
+    double AverageOutput)
+/*  Set the meters to levels as the functions "get..." return them.
+ */
+{
+    GainReduction.set(CurrentChannel, GainReductionNew);
+    PeakMeterInputLevels.set(CurrentChannel, PeakInput - CrestFactor);
+    PeakMeterOutputLevels.set(CurrentChannel, PeakOutput - CrestFactor);
+    AverageMeterInputLevels.set(CurrentChannel, AverageInput - CrestFactor);
+    AverageMeterOutputLevels.set(CurrentChannel, AverageOutput - CrestFactor);
+}
+
+
 bool Compressor::getBypass()
 /*  Get current bypass state.
 
@@ -747,7 +765,7 @@ void Compressor::process(
                 // output meter
                 MeterOutputBuffer.copyFrom(
                     CurrentChannel, MeterBufferPosition, MeterInputBuffer,
-                    CurrentChannel, nSample, 1);
+                    CurrentChannel, MeterBufferPosition, 1);
 
                 // store gain reduction now
                 GainReduction.set(CurrentChannel, 0.0);
@@ -935,6 +953,37 @@ void Compressor::process(
         // update meter ballistics and increment buffer location
         updateMeterBallistics();
     }
+
+    recover();
+}
+
+
+void Compressor::recover()
+/*  One sample that is no number or infinite would stay in the feedback
+    paths for good.
+ */
+{
+    for (int CurrentChannel = 0; CurrentChannel < NumberOfChannels; ++CurrentChannel)
+    {
+        if (!std::isfinite(OutputSamples[CurrentChannel]))
+        {
+            OutputSamples.set(CurrentChannel, 0.0);
+        }
+
+        if (!std::isfinite(SidechainSamples[CurrentChannel]))
+        {
+            SidechainFilter_HPF[CurrentChannel]->resetDelays();
+            SidechainFilter_LPF[CurrentChannel]->resetDelays();
+        }
+
+        if (!std::isfinite(GainReductionWithMakeup[CurrentChannel]) ||
+                !SideChainProcessor[CurrentChannel]->isFinite())
+        {
+            GainReduction.set(CurrentChannel, 0.0);
+            GainReductionWithMakeup.set(CurrentChannel, 0.0);
+            SideChainProcessor[CurrentChannel]->restart();
+        }
+    }
 }
 
 
@@ -1063,6 +1112,11 @@ void Compressor::logMeterBallistics(double MeterInertia, double TimePassed, doub
 {
     // we only have to calculate meter ballistics if meter level and
     // meter readout are not equal
+    if (!std::isfinite(Readout))
+    {
+        Readout = -(70.01 + CrestFactor);
+    }
+
     if (Level != Readout)
     {
         // Thanks to Bram de Jong for the code snippet!

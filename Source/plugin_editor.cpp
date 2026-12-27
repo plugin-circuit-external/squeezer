@@ -79,7 +79,6 @@ SqueezerAudioProcessorEditor::SqueezerAudioProcessorEditor(
     // and labels will be set later on in this constructor.
 
     PluginProcessor_ = OwnerFilter;
-    PluginProcessor_->addActionListener(this);
 
     NumberOfChannels_ = NumberOfChannels;
 
@@ -295,12 +294,15 @@ SqueezerAudioProcessorEditor::SqueezerAudioProcessorEditor(
     // apply skin to plug-in editor
     CurrentSkinName_ = PluginProcessor_->getParameterSkinName();
     loadSkin_();
+
+    // show changed parameters and levels
+    startTimerHz(30);
 }
 
 
 SqueezerAudioProcessorEditor::~SqueezerAudioProcessorEditor()
 {
-    PluginProcessor_->removeActionListener(this);
+    stopTimer();
 
     // release look and feel
     setLookAndFeel(nullptr);
@@ -555,66 +557,57 @@ void SqueezerAudioProcessorEditor::windowSkinCallback(
 }
 
 
-void SqueezerAudioProcessorEditor::actionListenerCallback(
-    const String &Message)
+void SqueezerAudioProcessorEditor::timerCallback()
 {
-    // "PC" ==> parameter changed, followed by a hash and the
-    // parameter's ID
-    if (Message.startsWith("PC#"))
+    for (int Index = 0; Index < PluginProcessor_->getNumParameters(); ++Index)
     {
-        String StringIndex = Message.substring(3);
-        int Index = StringIndex.getIntValue();
-        jassert(Index >= 0);
-        jassert(Index < PluginProcessor_->getNumParameters());
-
         if (PluginProcessor_->hasChanged(Index))
         {
             updateParameter(Index);
         }
     }
-    // "UM" ==> update meters
-    else if (!Message.compare("UM"))
+
+    updateMeters_();
+}
+
+
+void SqueezerAudioProcessorEditor::updateMeters_()
+{
+    // prevent meter updates during initialisation
+    if (!IsInitialising_)
     {
-        // prevent meter updates during initialisation
-        if (!IsInitialising_)
+        for (int Channel = 0; Channel < NumberOfChannels_; ++Channel)
         {
-            for (int Channel = 0; Channel < NumberOfChannels_; ++Channel)
-            {
-                float NoPeakDisplay = -100.0;
+            float NoPeakDisplay = -100.0;
 
-                float AverageInputLevel =
-                    PluginProcessor_->getAverageMeterInputLevel(Channel);
-                float PeakInputLevel =
-                    PluginProcessor_->getPeakMeterInputLevel(Channel);
+            float AverageInputLevel =
+                PluginProcessor_->getAverageMeterInputLevel(Channel);
+            float PeakInputLevel =
+                PluginProcessor_->getPeakMeterInputLevel(Channel);
 
-                InputLevelMeters_[Channel]->setLevels(
-                    AverageInputLevel, NoPeakDisplay,
-                    PeakInputLevel, NoPeakDisplay);
+            InputLevelMeters_[Channel]->setLevels(
+                AverageInputLevel, NoPeakDisplay,
+                PeakInputLevel, NoPeakDisplay);
 
-                float AverageOutputLevel =
-                    PluginProcessor_->getAverageMeterOutputLevel(Channel);
-                float PeakOutputLevel =
-                    PluginProcessor_->getPeakMeterOutputLevel(Channel);
+            float AverageOutputLevel =
+                PluginProcessor_->getAverageMeterOutputLevel(Channel);
+            float PeakOutputLevel =
+                PluginProcessor_->getPeakMeterOutputLevel(Channel);
 
-                OutputLevelMeters_[Channel]->setLevels(
-                    AverageOutputLevel, NoPeakDisplay,
-                    PeakOutputLevel, NoPeakDisplay);
+            OutputLevelMeters_[Channel]->setLevels(
+                AverageOutputLevel, NoPeakDisplay,
+                PeakOutputLevel, NoPeakDisplay);
 
-                float GainReduction =
-                    PluginProcessor_->getGainReduction(Channel);
+            float GainReduction =
+                PluginProcessor_->getGainReduction(Channel);
 
-                // make sure gain reduction meter doesn't show anything
-                // while there is no gain reduction
-                GainReduction -= 0.01f;
+            // make sure gain reduction meter doesn't show anything
+            // while there is no gain reduction
+            GainReduction -= 0.01f;
 
-                GainReductionMeters_[Channel]->setNormalLevels(
-                    GainReduction, NoPeakDisplay);
-            }
+            GainReductionMeters_[Channel]->setNormalLevels(
+                GainReduction, NoPeakDisplay);
         }
-    }
-    else
-    {
-        DBG("[Squeezer] Received unknown action message \"" + Message + "\".");
     }
 }
 
@@ -1053,6 +1046,11 @@ void SqueezerAudioProcessorEditor::buttonClicked(
         // prepare and launch dialog window
         int Width = 270;
         int Height = 540;
+
+#if JUCE_WASM
+        // a web page can't show windows outside of the editor
+        Height = jmin(Height, getHeight() - 30);
+#endif
 
         DialogWindow *windowAbout =
             frut::widgets::WindowAboutContent::createDialogWindow(

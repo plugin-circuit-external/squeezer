@@ -24,7 +24,69 @@
 ---------------------------------------------------------------------------- */
 
 #include "plugin_processor.h"
+
+#if ! SQUEEZER_HEADLESS
 #include "plugin_editor.h"
+#endif
+
+
+// What the host and the editor see of a parameter.  Its index is its identifier, as in the versions before.
+class HostParameter :
+    public AudioProcessorParameter
+{
+public:
+    HostParameter(SqueezerAudioProcessor &processor,
+                  SqueezerPluginParameters &parameters,
+                  int index) :
+        processor_(processor),
+        parameter_(*parameters.getPluginParameter(index)),
+        index_(index),
+        defaultValue_(parameter_.getFloat())
+    {
+    }
+
+    float getValue() const override
+    {
+        return parameter_.getFloat();
+    }
+
+    void setValue(float newValue) override
+    {
+        processor_.setParameter(index_, newValue);
+    }
+
+    float getDefaultValue() const override
+    {
+        return defaultValue_;
+    }
+
+    String getName(int maximumLength) const override
+    {
+        return parameter_.getName().substring(0, maximumLength);
+    }
+
+    String getLabel() const override
+    {
+        return {};
+    }
+
+    String getText(float value, int maximumLength) const override
+    {
+        return parameter_.getTextFromFloat(value).substring(0, maximumLength);
+    }
+
+    float getValueForText(const String &text) const override
+    {
+        const float value = parameter_.getFloatFromText(text);
+        return value < 0.0f ? getValue() : value;
+    }
+
+private:
+    SqueezerAudioProcessor &processor_;
+    frut::parameters::Parameter &parameter_;
+    const int index_;
+    const float defaultValue_;
+};
 
 
 /*==============================================================================
@@ -35,7 +97,7 @@ Flow of parameter processing:
   Processor:   changeParameter(nIndex, fValue)
   Processor:   setParameter(nIndex, fValue)
   Parameters:  setFloat(nIndex, fValue)
-  Editor:      actionListenerCallback(strMessage)
+  Editor:      timerCallback()
   Editor:      updateParameter(nIndex)
 
 ==============================================================================*/
@@ -51,12 +113,16 @@ SqueezerAudioProcessor::SqueezerAudioProcessor()
     hasSideChain_ = false;
 
     setLatencySamples(0);
+
+    for (int nIndex = 0; nIndex < pluginParameters_.getNumParameters(false); ++nIndex)
+    {
+        addParameter(new HostParameter(*this, pluginParameters_, nIndex));
+    }
 }
 
 
 SqueezerAudioProcessor::~SqueezerAudioProcessor()
 {
-    removeAllActionListeners();
 }
 
 
@@ -301,9 +367,10 @@ void SqueezerAudioProcessor::changeParameter(
 
     // notify host of parameter change (this will automatically call
     // "setParameter"!)
-    beginParameterChangeGesture(nIndex);
-    setParameterNotifyingHost(nIndex, fValue);
-    endParameterChangeGesture(nIndex);
+    AudioProcessorParameter *parameter = AudioProcessor::getParameters()[nIndex];
+    parameter->beginChangeGesture();
+    parameter->setValueNotifyingHost(fValue);
+    parameter->endChangeGesture();
 }
 
 
@@ -573,6 +640,9 @@ void SqueezerAudioProcessor::setParameter(
             case SqueezerPluginParameters::selSidechainLPFCutoffSwitch:
 
                 pCombined->setMode(fValue != 0.0f);
+
+                // the value may have moved to the nearest preset
+                setParameter(nIndex + 1, pCombined->getFloat());
                 break;
 
             default:
@@ -588,24 +658,7 @@ void SqueezerAudioProcessor::setParameter(
     break;
     }
 
-    // notify plug-in editor of parameter change
-    if (pluginParameters_.hasChanged(nIndex))
-    {
-        // for visible parameters, notify the editor of changes (this
-        // will also clear the change flag)
-        if (nIndex < pluginParameters_.getNumParameters(false))
-        {
-            // "PC" ==> parameter changed, followed by a hash and the
-            // parameter's ID
-            sendActionMessage("PC#" + String(nIndex));
-        }
-        // for hidden parameters, we only have to clear the change
-        // flag
-        else
-        {
-            pluginParameters_.clearChangeFlag(nIndex);
-        }
-    }
+    // the change flag stays set until an editor has shown the new value
 }
 
 
@@ -678,8 +731,30 @@ void SqueezerAudioProcessor::resetMeters()
         compressor_->resetMeters();
     }
 
-    // "UM" ==> update meters
-    sendActionMessage("UM");
+    ++numberOfMeterResets_;
+}
+
+
+int SqueezerAudioProcessor::getNumberOfMeterResets() const
+{
+    return numberOfMeterResets_;
+}
+
+
+void SqueezerAudioProcessor::setMeterLevels(
+    int nChannel,
+    float gainReduction,
+    float peakInput,
+    float peakOutput,
+    float averageInput,
+    float averageOutput)
+{
+    if (compressor_)
+    {
+        compressor_->setMeterLevels(nChannel, gainReduction,
+                                    peakInput, peakOutput,
+                                    averageInput, averageOutput);
+    }
 }
 
 
@@ -819,8 +894,6 @@ void SqueezerAudioProcessor::prepareToPlay(
     double sampleRate,
     int samplesPerBlock)
 {
-    ignoreUnused(samplesPerBlock);
-
     // Use this method as the place to do any pre-playback
     // initialisation that you need..
 
@@ -894,6 +967,12 @@ void SqueezerAudioProcessor::prepareToPlay(
                             getMainBusNumOutputChannels()),
                        24);
 
+    // no memory is allocated while processing
+    processBuffer_.setSize(jmax(getTotalNumInputChannels(), getTotalNumOutputChannels()),
+                           samplesPerBlock);
+    mainInput_.setSize(numberOfChannels, samplesPerBlock);
+    sideChainInput_.setSize(numberOfChannels, samplesPerBlock);
+
     compressor_ = std::make_unique<Compressor>(numberOfChannels, (int) sampleRate);
 
     compressor_->setBypass(bBypassCompressor);
@@ -954,17 +1033,17 @@ void SqueezerAudioProcessor::processBlock(
     int numberOfSamples = buffer.getNumSamples();
 
     // create temporary buffer
-    AudioBuffer<double> processBuffer(numberOfChannels, numberOfSamples);
+    processBuffer_.setSize(numberOfChannels, numberOfSamples, false, false, true);
 
     // copy input to temporary buffer and convert to double;
     // de-normalize samples
-    dither_.convertToDouble(buffer, processBuffer);
+    dither_.convertToDouble(buffer, processBuffer_);
 
     // process input samples
-    process(processBuffer);
+    process(processBuffer_);
 
     // copy temporary buffer to output and dither to float
-    dither_.ditherToFloat(processBuffer, buffer);
+    dither_.ditherToFloat(processBuffer_, buffer);
 }
 
 
@@ -977,6 +1056,17 @@ void SqueezerAudioProcessor::processBlock(
 
     // process input samples
     process(buffer);
+}
+
+
+static void copyChannels(
+    const AudioBuffer<double> &source,
+    AudioBuffer<double> &destination)
+{
+    for (int nChannel = 0; nChannel < destination.getNumChannels(); ++nChannel)
+    {
+        destination.copyFrom(nChannel, 0, source, nChannel, 0, destination.getNumSamples());
+    }
 }
 
 
@@ -1010,22 +1100,22 @@ void SqueezerAudioProcessor::process(
 
 #ifdef SQUEEZER_MONO
 
-    mainInput_ = AudioBuffer<double>(1, nNumSamples);
-    sideChainInput_ = AudioBuffer<double>(1, nNumSamples);
+    mainInput_.setSize(1, nNumSamples, false, false, true);
+    sideChainInput_.setSize(1, nNumSamples, false, false, true);
 
     if (getChannelLayoutOfBus(true, 0) == AudioChannelSet::mono())
     {
-        mainInput_ = getBusBuffer(buffer, true, 0);
+        copyChannels(getBusBuffer(buffer, true, 0), mainInput_);
 
         if (getChannelLayoutOfBus(true, 1) == AudioChannelSet::mono())
         {
             hasSideChain_ = true;
-            sideChainInput_ = getBusBuffer(buffer, true, 1);
+            copyChannels(getBusBuffer(buffer, true, 1), sideChainInput_);
         }
         else
         {
             hasSideChain_ = false;
-            sideChainInput_ = getBusBuffer(buffer, true, 0);
+            copyChannels(getBusBuffer(buffer, true, 0), sideChainInput_);
         }
     }
     else if (getChannelLayoutOfBus(true, 0).size() == 2)
@@ -1048,22 +1138,22 @@ void SqueezerAudioProcessor::process(
 
 #else
 
-    mainInput_ = AudioBuffer<double>(2, nNumSamples);
-    sideChainInput_ = AudioBuffer<double>(2, nNumSamples);
+    mainInput_.setSize(2, nNumSamples, false, false, true);
+    sideChainInput_.setSize(2, nNumSamples, false, false, true);
 
     if (getChannelLayoutOfBus(true, 0) == AudioChannelSet::stereo())
     {
-        mainInput_ = getBusBuffer(buffer, true, 0);
+        copyChannels(getBusBuffer(buffer, true, 0), mainInput_);
 
         if (getChannelLayoutOfBus(true, 1) == AudioChannelSet::stereo())
         {
             hasSideChain_ = true;
-            sideChainInput_ = getBusBuffer(buffer, true, 1);
+            copyChannels(getBusBuffer(buffer, true, 1), sideChainInput_);
         }
         else
         {
             hasSideChain_ = false;
-            sideChainInput_ = getBusBuffer(buffer, true, 0);
+            copyChannels(getBusBuffer(buffer, true, 0), sideChainInput_);
         }
     }
     else if (getChannelLayoutOfBus(true, 0).size() == 4)
@@ -1105,15 +1195,14 @@ void SqueezerAudioProcessor::process(
                     1, 0, nNumSamples);
 
 #endif
-
-    // "UM" ==> update meters
-    sendActionMessage("UM");
 }
 
 
 AudioProcessorEditor *SqueezerAudioProcessor::createEditor()
 {
-#ifdef SQUEEZER_MONO
+#if SQUEEZER_HEADLESS
+    return nullptr;
+#elif defined(SQUEEZER_MONO)
     return new SqueezerAudioProcessorEditor(this, &pluginParameters_, 1);
 #else
     return new SqueezerAudioProcessorEditor(this, &pluginParameters_, 2);

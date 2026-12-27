@@ -45,7 +45,10 @@
 #include "../widgets/window_about_content.cpp"
 #include "../widgets/window_settings_content.cpp"
 #include "../widgets/window_skin_content.cpp"
+
+#if JUCE_MODAL_LOOPS_PERMITTED
 #include "../widgets/window_validation_content.cpp"
+#endif
 
 
 #endif  // FRUT_AMALGAMATED_WIDGETS_CPP
