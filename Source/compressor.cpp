@@ -24,6 +24,7 @@
 ---------------------------------------------------------------------------- */
 
 #include "compressor.h"
+#include "meter_ballistics.h"
 
 
 Compressor::Compressor(int channels, int sample_rate) :
@@ -1119,11 +1120,7 @@ void Compressor::logMeterBallistics(double MeterInertia, double TimePassed, doub
 
     if (Level != Readout)
     {
-        // Thanks to Bram de Jong for the code snippet!
-        // (http://www.musicdsp.org/showone.php?id=136)
-        //
-        // rise and fall: 99% of final reading in "fMeterInertia" seconds
-        double AttackReleaseCoef = pow(0.01, TimePassed / MeterInertia);
-        Readout = AttackReleaseCoef * (Readout - Level) + Level;
+        // rise and fall: 99% of final reading in "MeterInertia" seconds
+        Readout = squeezer::approachLevel(Readout, Level, TimePassed, MeterInertia);
     }
 }

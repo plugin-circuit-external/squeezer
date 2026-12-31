@@ -33,19 +33,10 @@ Dither::Dither() :
     antiDenormalDouble_(DBL_MIN)
 {
     numberOfChannels_ = -1;
-
-    noiseShaping_ = 0.0;
-    wordLength_ = 0;
-    wordLengthInverted_ = 0.0;
-    ditherAmplitude_ = 0;
-    dcOffset_ = 0.0;
-
     isInitialized_ = false;
 }
 
 
-// Thanks to Paul Kellet for the code snippet!
-// (http://www.musicdsp.org/showone.php?id=77)
 void Dither::initialise(
     const int numberOfChannels,
     const int numberOfBits,
@@ -56,35 +47,12 @@ void Dither::initialise(
 
     numberOfChannels_ = numberOfChannels;
 
-    randomNumber_1_.clear();
-    randomNumber_2_.clear();
-
-    errorFeedback_1_.clear();
-    errorFeedback_2_.clear();
+    errorFeedback_.clear();
 
     for (int currentChannel = 0; currentChannel < numberOfChannels_; ++currentChannel)
     {
-        // rectangular-PDF random numbers
-        randomNumber_1_.add(0);
-        randomNumber_2_.add(0);
-
-        // error feedback buffers
-        errorFeedback_1_.add(0.0);
-        errorFeedback_2_.add(0.0);
+        errorFeedback_.add(squeezer::ErrorFeedback(numberOfBits, noiseShaping));
     }
-
-    // set to 0.0 for no noise shaping
-    noiseShaping_ = noiseShaping;
-
-    // word length (usually 16 bits)
-    wordLength_ = pow(2.0, numberOfBits - 1);
-    wordLengthInverted_ = 1.0 / wordLength_;
-
-    // dither amplitude (2 LSB)
-    ditherAmplitude_ = wordLengthInverted_ / RAND_MAX;
-
-    // remove DC offset
-    dcOffset_ = wordLengthInverted_ * 0.5;
 
     isInitialized_ = true;
 }
@@ -244,56 +212,13 @@ void Dither::denormalizeToDouble(
 }
 
 
-// Thanks to Paul Kellet for the code snippet!
-// (http://www.musicdsp.org/showone.php?id=77)
 float Dither::ditherSample(
     const int currentChannel,
     const double &sourceValueDouble)
 {
     jassert(isInitialized_);
 
-    // can make HP-TRI dither by subtracting previous rand()
-    randomNumber_2_.set(currentChannel,
-                        randomNumber_1_[currentChannel]);
-    randomNumber_1_.set(currentChannel,
-                        rand());
-
-    // error feedback
-    double destinationValue = sourceValueDouble + noiseShaping_ *
-                              (errorFeedback_1_[currentChannel] +
-                               errorFeedback_1_[currentChannel] -
-                               errorFeedback_2_[currentChannel]);
-
-    // DC offset and dither
-    double tempDestinationValue = destinationValue + dcOffset_ +
-                                  ditherAmplitude_ * static_cast<double>(
-                                      randomNumber_1_[currentChannel] -
-                                      randomNumber_2_[currentChannel]);
-
-    // truncate downwards
-    int destinationTruncate = static_cast<int>(
-                                  wordLength_ * tempDestinationValue);
-
-    // this is faster than floor()
-    if (tempDestinationValue < 0.0)
-    {
-        --destinationTruncate;
-    }
-
-    // old error feedback
-    errorFeedback_2_.set(currentChannel,
-                         errorFeedback_1_[currentChannel]);
-
-    // new error feedback
-    double newErrorFeedback = destinationValue - wordLengthInverted_ *
-                              static_cast<double>(destinationTruncate);
-
-    // NaN and infinity would stay in the feedback for good
-    errorFeedback_1_.set(currentChannel,
-                         std::isfinite(newErrorFeedback) ? newErrorFeedback : 0.0);
-
-    // return dithered destination sample
-    return static_cast<float>(destinationValue);
+    return errorFeedback_.getReference(currentChannel).process(sourceValueDouble, rand());
 }
 
 

@@ -26,6 +26,8 @@
 #ifndef FRUT_DSP_DITHER_H
 #define FRUT_DSP_DITHER_H
 
+#include "error_feedback.h"
+
 namespace frut
 {
 namespace dsp
@@ -59,11 +61,7 @@ public:
                        AudioBuffer<float> &destinationBufferFloat);
 
 private:
-    Array<int> randomNumber_1_;
-    Array<int> randomNumber_2_;
-
-    Array<double> errorFeedback_1_;
-    Array<double> errorFeedback_2_;
+    Array<squeezer::ErrorFeedback> errorFeedback_;
 
     const float antiDenormalFloat_;
     const double antiDenormalDouble_;
@@ -71,12 +69,6 @@ private:
     bool isInitialized_;
 
     int numberOfChannels_;
-
-    double dcOffset_;
-    double ditherAmplitude_;
-    double noiseShaping_;
-    double wordLength_;
-    double wordLengthInverted_;
 };
 
 }

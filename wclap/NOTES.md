@@ -25,6 +25,8 @@ with a side chain signal. `module.wasm` differs from that by 4e-7 at most (-108 
 - The original allocated memory 8 times per block and about 6 times per parameter change on the audio thread, mostly for messages to its
   editor. The buffers are made once now, and the editor asks for changes and levels 30 times a second.
 - One input sample that was no number or infinite silenced the original for good, even in the dithering at its end. It recovers now.
+- The dithering's error feedback (`Source/frut/dsp/error_feedback.h`) and the meters' ballistics (`Source/meter_ballistics.h`) are written anew
+  from a specification, as the original's came from the internet without a licence.
 - Switched to bypass, the output meter read past its buffer in blocks longer than 50 ms.
 - When a value moves to the nearest preset because its switch was pressed, the sound follows without an open editor, too, and the host is told.
 - The list of skins is read without a thread, and the window "About" is made to fit into the page.
